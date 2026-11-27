@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cognitive Tracking Dashboard | Soldier Fatigue &amp; Mission Readiness</title>
+  <meta name="description" content="DoD SMART Scholarship human factors prototype: soldier cognitive fatigue tracking, brain recovery guidance, non-interfering radio data, and mission planning." />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- TOP COMMAND BAR -->
+    <header class="topbar">
+      <div class="brand-cluster">
+        <div class="brand-emblem" aria-hidden="true">
+          <svg viewBox="0 0 36 36" width="32" height="32">
+            <rect x="2" y="2" width="32" height="32" rx="7" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5"/>
+            <path d="M10 19c0-5 3.5-9 8-9s8 4 8 9c0 3.2-1.8 5.6-4.2 6.8-.8.4-1.3 1.1-1.3 2h-5c0-.9-.5-1.6-1.3-2C11.8 24.6 10 22.2 10 19Z" fill="none" stroke="#38bdf8" stroke-width="1.6"/>
+            <path d="M18 10v16M13.5 15.5c1.5 0 2.5 1 4.5 1s3-1 4.5-1M13 20.5c1.8.8 3.2.5 5 .5s3.2.3 5-.5" fill="none" stroke="#10b981" stroke-width="1.3" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title-row">
+            <h1>Cognitive Tracking Dashboard</h1>
+            <span class="badge badge-accent">DoD SMART Prototype</span>
+          </div>
+          <p class="brand-subtitle">Soldier Mental Fatigue Tracking, Brain Recovery &amp; Mission Planning</p>
+        </div>
+      </div>
+
+      <div class="controls-cluster">
+        <div class="controls-row">
+          <div class="mode-switch" role="group" aria-label="Display detail level">
+            <button id="modeCommanderBtn" class="mode-btn active" title="Plain-English status and field rest actions for officers">Officer View</button>
+            <button id="modeTechnicalBtn" class="mode-btn" title="Raw sensor numbers, helmet sensor layout, and technical details">Medic / Tech</button>
+          </div>
+
+          <button id="guideToggleBtn" class="btn btn-outline" title="Show or hide the quick guide">? Quick Guide</button>
+
+          <div class="control-group">
+            <label for="scenarioSelect">Live Test</label>
+            <select id="scenarioSelect" class="select-input">
+              <option value="sustained_night_ops">Night Patrol (36h NVG)</option>
+              <option value="urban_high_tempo">Urban Combat (High Tempo)</option>
+              <option value="emcon_blackout">Radio Silence (Save Locally)</option>
+              <option value="recovery_rotation">Rest &amp; Recovery Rotation</option>
+            </select>
+          </div>
+
+          <button id="emconBtn" class="btn btn-outline" title="Toggle Radio Silence to test saving data locally until radios reopen">
+            <span class="dot dot-ok" id="emconDot"></span>
+            <span id="emconBtnLabel">Radio Safe: No Interference</span>
+          </button>
+        </div>
+
+        <div class="controls-row controls-row-bottom">
+          <div class="controls-row-left">
+            <button id="streamToggleBtn" class="btn btn-primary">Pause Live</button>
+
+            <div class="db-pill" id="dbModeBadge" title="Data storage status">
+              <span class="dot dot-accent"></span>
+              <span id="dbModeText">Connecting...</span>
+            </div>
+          </div>
+
+          <button class="nav-view-btn" data-view="research" title="View SMART Scholarship alignment with DoD sponsoring facilities">
+            SMART Scholarship Alignment ↗
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- PRIMARY NAVIGATION TABS -->
+    <nav class="subnav" aria-label="Dashboard views">
+      <button class="nav-tab active" data-view="map">
+        <span>1. Unit Map</span>
+        <span class="nav-pill" id="unitCountPill">4 Units</span>
+      </button>
+      <button class="nav-tab" data-view="planner">
+        <span>2. Mission Forecast &amp; Prep</span>
+      </button>
+      <button class="nav-tab" data-view="telemetry">
+        <span>3. Radio Safety &amp; Data</span>
+        <span class="nav-pill" id="packetCountPill">0 pkts</span>
+      </button>
+    </nav>
+
+    <!-- COLLAPSIBLE 3-STEP OFFICER QUICK GUIDE -->
+    <aside id="officerGuideBanner" class="guide-banner" aria-label="Officer quick guide">
+      <div class="guide-items">
+        <div class="guide-step">
+          <span class="guide-num">1</span>
+          <div><strong>Colors:</strong> <span style="color:#34d399">Green = Ready</span>, <span style="color:#fbbf24">Amber = Watch Closely</span>, <span style="color:#f87171">Red = Needs Rest</span>. Fatigue runs 0 (fresh) to 100 (exhausted).</div>
+        </div>
+        <div class="guide-step">
+          <span class="guide-num">2</span>
+          <div><strong>How to Use:</strong> Click any unit on the <strong>Map</strong> → check each soldier's brain &amp; level → click a soldier for <strong>field rest steps</strong>.</div>
+        </div>
+        <div class="guide-step">
+          <span class="guide-num">3</span>
+          <div><strong>Safe for Radios:</strong> Tiny 24-byte updates ride on existing GPS bursts with zero radio interference. Switch to <strong>Medic / Tech</strong> for raw sensor data.</div>
+        </div>
+      </div>
+      <button id="dismissGuideBtn" class="btn btn-outline btn-sm">Hide Guide</button>
+    </aside>
+
+    <!-- MAIN CONTENT CONTAINER -->
+    <main class="main-content">
+      <!-- ==================== VIEW 1: UNIT MAP ==================== -->
+      <section id="view-map" class="view-panel active">
+        <div class="card map-hero-card">
+          <div class="card-header">
+            <div>
+              <h2>Live Unit Locations &amp; Readiness Map</h2>
+              <p class="card-sub">Click any unit on the map (or below) to open its <strong>Unit Command Overview</strong>.</p>
+            </div>
+            <div class="map-header-controls">
+              <div class="legend-inline">
+                <span class="legend-item"><span class="swatch swatch-ok"></span>Ready (0–45)</span>
+                <span class="legend-item"><span class="swatch swatch-warn"></span>Watch Closely (46–71)</span>
+                <span class="legend-item"><span class="swatch swatch-crit"></span>Needs Rest (72–100)</span>
+              </div>
+              <label class="toggle-chip">
+                <input type="checkbox" id="meshOverlayToggle" checked />
+                <span>Show Radio Links</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="map-stage" id="tacticalMapContainer"></div>
+
+          <div class="map-unit-strip" id="mapUnitStrip"></div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 2: UNIT COMMAND OVERVIEW ==================== -->
+      <section id="view-overview" class="view-panel">
+        <div class="unit-nav-bar">
+          <button id="backToMapBtn" class="btn btn-outline">← Back to Unit Map</button>
+          <div class="soldier-switcher" id="unitSwitcher"></div>
+        </div>
+
+        <div id="unitBlufBanner" class="bluf-banner"></div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">Unit Readiness</div>
+            <div class="kpi-value-row">
+              <span class="kpi-value" id="kpiReadiness">--%</span>
+              <span class="kpi-tag" id="kpiReadinessTag">Evaluating</span>
+            </div>
+            <div class="kpi-foot" id="kpiUnitFoot">Average mental sharpness across this unit</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-label">Soldiers Needing Rest</div>
+            <div class="kpi-value-row">
+              <span class="kpi-value" id="kpiCriticalCount">0</span>
+              <span class="kpi-tag tag-warn" id="kpiElevatedCount">0 Watch Closely</span>
+            </div>
+            <div class="kpi-foot">Click any soldier below for quick rest steps</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-label">Radio Channel Use</div>
+            <div class="kpi-value-row">
+              <span class="kpi-value mono">0.014%</span>
+              <span class="kpi-tag tag-ok">No Interference</span>
+            </div>
+            <div class="kpi-foot" id="kpiCommsFoot">Rides on existing GPS updates • Voice always comes first</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-label">Offline Queue / Saved</div>
+            <div class="kpi-value-row">
+              <span class="kpi-value mono" id="kpiBufferCount">0 B</span>
+              <span class="kpi-tag tag-accent" id="kpiPersistedCount">0 Saved</span>
+            </div>
+            <div class="kpi-foot" id="kpiScenarioDesc">Night Patrol (36h NVG)</div>
+          </div>
+        </div>
+
+        <div class="section-header">
+          <div>
+            <h2 id="unitOverviewTitle">ALPHA-1 — Unit Fatigue Status</h2>
+            <p class="section-sub" id="unitOverviewSub">The brain above each soldier highlights their most tired area; the meter runs 0 (fresh) to 100 (exhausted). Click any soldier for recovery steps.</p>
+          </div>
+          <div class="legend-inline">
+            <span class="legend-item"><span class="swatch swatch-ok"></span>Ready (0–45)</span>
+            <span class="legend-item"><span class="swatch swatch-warn"></span>Watch Closely (46–71)</span>
+            <span class="legend-item"><span class="swatch swatch-crit"></span>Needs Rest (72–100)</span>
+          </div>
+        </div>
+
+        <div class="squad-grid" id="squadGrid"></div>
+
+        <div class="two-col-wide">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Fatigue Trend Over Time</h3>
+                <p class="card-sub">Live fatigue tracking per soldier against the 72 Needs Rest line</p>
+              </div>
+              <span class="badge badge-muted">Live</span>
+            </div>
+            <div class="chart-box" id="squadTrendChart"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Applied Rest &amp; Recovery Actions</h3>
+                <p class="card-sub">Rest steps ordered by Unit Leader or Medic and saved to the log</p>
+              </div>
+              <span class="badge badge-accent" id="interventionCountBadge">0 Logged</span>
+            </div>
+            <div class="feed-list" id="overviewInterventionFeed">
+              <div class="empty-state">No rest steps logged yet. Click any soldier above to order and record a recovery action.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 3: SOLDIER BRAIN & RECOVERY ==================== -->
+      <section id="view-soldier" class="view-panel">
+        <div class="soldier-switcher" id="soldierSwitcher"></div>
+        <div class="soldier-banner" id="soldierBanner"></div>
+
+        <div class="cortical-workspace">
+          <div class="card brain-card">
+            <div class="card-header">
+              <div>
+                <h3>Fatigued Brain Areas</h3>
+                <p class="card-sub">Click any brain area to see why it's tired and how to rest it</p>
+              </div>
+              <div class="brain-controls">
+                <label class="toggle-chip">
+                  <input type="checkbox" id="sensorOverlayToggle" />
+                  <span>Show Helmet Sensors</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="brain-stage" id="brainSvgContainer"></div>
+            <div class="region-pills" id="regionPills"></div>
+
+            <div class="scientific-caveat">
+              <strong>How This Is Estimated:</strong> Outer brain areas are estimated from helmet and body sensors. <em>Sleep Debt</em> is calculated from hours awake, recent sleep, and body stress—not direct deep-brain scanning.
+            </div>
+          </div>
+
+          <div class="card treatment-card">
+            <div id="regionDetailPanel"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Soldier Sensor Readings</h3>
+              <p class="card-sub">Raw waveforms stay on the soldier's device; only a tiny 24-byte summary is sent back to command</p>
+            </div>
+            <span class="badge badge-ok">Wired Vest Link • No Extra Radio</span>
+          </div>
+          <div class="biomarker-grid" id="biomarkerGrid"></div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 4: MISSION FORECAST & PREP PLANNER ==================== -->
+      <section id="view-planner" class="view-panel">
+        <div class="card saved-plans-card">
+          <div class="card-header" style="margin-bottom:10px">
+            <div>
+              <h3>Saved Mission Plans</h3>
+              <p class="card-sub">Open any saved plan to compare, edit, or walk through with your unit.</p>
+            </div>
+            <div class="header-actions">
+              <span class="badge badge-accent" id="savedPlansCountBadge">0 Saved</span>
+              <button id="newPlanBtn" class="btn btn-outline btn-sm">+ New Plan</button>
+            </div>
+          </div>
+          <div class="saved-plans-strip" id="savedPlansStrip"></div>
+        </div>
+
+        <div class="card planner-controls-card">
+          <div class="card-header" style="margin-bottom:10px">
+            <div>
+              <h2>Mission Fatigue Planner</h2>
+              <p class="card-sub">Set your mission type, target, terrain, weather, hazards, route, and formation—then test rest plans before step-off.</p>
+            </div>
+            <div class="header-actions">
+              <button id="applyRecommendedPrepBtn" class="btn btn-ok">Add Recommended Prep</button>
+              <button id="clearPrepBtn" class="btn btn-outline">Clear Prep (No Rest)</button>
+              <button id="exportBriefBtn" class="btn btn-outline">Print / Export Brief</button>
+            </div>
+          </div>
+
+          <div class="save-bar">
+            <div class="save-name-wrap">
+              <label for="planNameInput">Mission Plan Name</label>
+              <input id="planNameInput" type="text" class="text-input" placeholder="e.g., Op Night Shield — Ridge Plan" value="COA-1: Night Ridge Raid (Prepared)" />
+            </div>
+            <div class="save-actions">
+              <span class="badge badge-muted" id="editingPlanBadge">Unsaved Draft</span>
+              <button id="savePlanBtn" class="btn btn-primary">Save Plan</button>
+              <button id="saveAsNewBtn" class="btn btn-outline">Save as Copy</button>
+            </div>
+          </div>
+
+          <div class="planner-inputs-grid">
+            <div class="planner-field">
+              <label for="planUnitSelect">Assigned Unit</label>
+              <select id="planUnitSelect" class="select-input">
+                <option value="ALPHA-1">ALPHA-1 (1st Infantry Unit)</option>
+                <option value="BRAVO-2">BRAVO-2 (Recon &amp; Drone Team)</option>
+                <option value="CHARLIE-3">CHARLIE-3 (Night Aviation / MEDEVAC)</option>
+                <option value="DELTA-4">DELTA-4 (Mechanized Reserve / QRF)</option>
+              </select>
+            </div>
+
+            <div class="planner-field">
+              <label for="planTemplateSelect">Mission Type</label>
+              <select id="planTemplateSelect" class="select-input">
+                <option value="night_raid_24h">24h Night Direct-Action Raid</option>
+                <option value="overwatch_48h">48h Ridge Overwatch &amp; Surveillance</option>
+                <option value="urban_mout_18h">18h Urban Clearing (MOUT)</option>
+                <option value="medevac_36h">36h Night Aviation / CASEVAC Standby</option>
+                <option value="convoy_escort_24h">24h Convoy Escort &amp; Route Security</option>
+                <option value="recon_patrol_36h">36h Long-Range Recon Patrol</option>
+              </select>
+            </div>
+
+            <div class="planner-field">
+              <label for="planTargetSelect">Map Objective Site</label>
+              <select id="planTargetSelect" class="select-input">
+                <option value="obj_alpha">OBJ HAWK (North Ridge Relay)</option>
+                <option value="obj_bravo" selected>OBJ VIPER (East Urban Compound)</option>
+                <option value="obj_charlie">OBJ CONDOR (South River Bridge / LZ)</option>
+              </select>
+            </div>
+
+            <div class="planner-field">
+              <label for="planObjectiveInput">Custom Objective Name</label>
+              <input id="planObjectiveInput" type="text" class="text-input" placeholder="Optional (e.g. Bridge Charlie)" />
+            </div>
+
+            <div class="planner-field">
+              <label for="planTerrainSelect">Terrain</label>
+              <select id="planTerrainSelect" class="select-input">
+                <option value="temperate_woodland">Woodland / Rolling Ridge</option>
+                <option value="mountain_altitude">High Mountain (&gt;2,500m)</option>
+                <option value="arid_desert">Desert / Open Basin</option>
+                <option value="dense_urban">Dense Urban / Buildings</option>
+                <option value="jungle_swamp">Dense Jungle / Wet Ground</option>
+              </select>
+            </div>
+
+            <div class="planner-field">
+              <label for="planWeatherSelect">Weather</label>
+              <select id="planWeatherSelect" class="select-input">
+                <option value="clear_night">Clear / Mild Temp (18°C)</option>
+                <option value="extreme_heat">Extreme Heat (&gt;38°C / 100°F)</option>
+                <option value="freezing_cold">Freezing Cold / Snow (-8°C)</option>
+                <option value="heavy_rain_fog">Heavy Rain / Low Visibility Fog</option>
+                <option value="sandstorm_wind">High Winds / Dust Storm</option>
+              </select>
+            </div>
+
+            <div class="planner-field">
+              <label for="planRouteSelect">Approach Route</label>
+              <select id="planRouteSelect" class="select-input">
+                <option value="route_ridge">North Ridge Trail (Covered)</option>
+                <option value="route_valley">River Valley / Road (Fast)</option>
+                <option value="route_urban">East Urban Corridor (Complex)</option>
+              </select>
+            </div>
+
+            <div class="planner-field">
+              <label for="planFormationSelect">Formation</label>
+              <select id="planFormationSelect" class="select-input">
+                <option value="wedge">Wedge (Balanced 360°)</option>
+                <option value="file">File / Column (Night Stealth)</option>
+                <option value="line">Assault Line (High Contact)</option>
+                <option value="echelon">Staggered Echelon (Shared Watch)</option>
+              </select>
+            </div>
+
+            <div class="planner-field">
+              <label for="planStartHour">Start Time (Local)</label>
+              <select id="planStartHour" class="select-input">
+                <option value="4">04:00 (Pre-Dawn)</option>
+                <option value="6">06:00 (Dawn)</option>
+                <option value="8">08:00 (Morning)</option>
+                <option value="14">14:00 (Afternoon)</option>
+                <option value="18">18:00 (Dusk)</option>
+                <option value="19">19:00 (Early Night)</option>
+                <option value="20" selected>20:00 (Night Ops)</option>
+                <option value="21">21:00 (Late Night)</option>
+                <option value="23">23:00 (Midnight)</option>
+              </select>
+            </div>
+
+            <div class="planner-field">
+              <label for="planDurationRange">Duration: <strong class="mono" id="planDurationVal">24h</strong></label>
+              <input id="planDurationRange" type="range" min="12" max="48" step="6" value="24" class="range-input" />
+            </div>
+
+            <div class="planner-field planner-field-span2">
+              <label>Hazards &amp; Obstacles (Click to place on map)</label>
+              <div class="obstacle-chips" id="planObstacleChips"></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="plannerBlufBanner" class="bluf-banner"></div>
+
+        <div class="card">
+          <div class="card-header" style="margin-bottom:10px">
+            <div>
+              <h3>Route Map &amp; Hour-by-Hour Walkthrough</h3>
+              <p class="card-sub" id="coaNoteText">Click any route or objective on the map, or press Play to walk soldiers and leaders through the mission.</p>
+            </div>
+            <div class="rehearsal-controls">
+              <button id="rehearsalPlayBtn" class="btn btn-primary">▶ Play Walkthrough</button>
+              <button id="rehearsalPrevBtn" class="btn btn-outline btn-sm">-1h</button>
+              <button id="rehearsalNextBtn" class="btn btn-outline btn-sm">+1h</button>
+              <button id="rehearsalResetBtn" class="btn btn-outline btn-sm">H+0</button>
+            </div>
+          </div>
+
+          <div class="rehearsal-scrubber-bar">
+            <span class="badge badge-accent mono" id="rehearsalHourBadge">H+00 (20:00)</span>
+            <span class="rehearsal-phase-txt" id="rehearsalPhaseBadge">Staging &amp; Brief</span>
+            <input id="rehearsalScrubSlider" type="range" min="0" max="24" step="1" value="0" class="range-input rehearsal-slider" />
+          </div>
+
+          <div class="rehearsal-split">
+            <div class="map-stage" style="margin-bottom:0" id="plannerRouteMapContainer"></div>
+
+            <div class="walkthrough-panel">
+              <div class="walkthrough-header">
+                <div>
+                  <h4 id="walkthroughTitle">Predicted Soldier Status at H+00</h4>
+                  <p class="card-sub">Simulated fatigue level and most tired brain area</p>
+                </div>
+              </div>
+              <div class="walkthrough-list" id="plannerWalkthroughList"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3 id="plannerChartTitle">Predicted Fatigue Curve — No Prep vs. With Prep</h3>
+              <p class="card-sub" id="plannerChartSub">Sleep debt + body-clock forecast inspired by USARIEM 2B-Alert</p>
+            </div>
+            <div class="legend-inline">
+              <span class="legend-item"><span class="swatch-line swatch-line-red"></span>No Prep</span>
+              <span class="legend-item"><span class="swatch-line swatch-line-green"></span>With Selected Prep</span>
+              <span class="legend-item"><span class="swatch" style="background:rgba(139,92,246,0.5)"></span>02:00–05:00 Night Low</span>
+            </div>
+          </div>
+
+          <div class="forecast-kpi-row" id="plannerKpiRow"></div>
+          <div class="chart-box" id="plannerChartContainer"></div>
+
+          <div class="scientific-caveat" style="margin-top:10px">
+            <strong>Model Note:</strong> Estimates use starting sleep debt, mission workload, terrain/weather strain, and the body's natural 02:00–05:00 energy low (inspired by <strong>USARIEM 2B-Alert</strong>) for planning walkthroughs—not a replacement for validated medical clearance tools.
+          </div>
+        </div>
+
+        <div class="two-col-equal">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Pre-Mission &amp; In-Mission Rest Options</h3>
+                <p class="card-sub">Check options on or off to see how much fatigue they prevent</p>
+              </div>
+              <span class="badge badge-accent" id="prepActiveCount">0 Active</span>
+            </div>
+            <div class="prep-toggle-list" id="prepToggleList"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Action Schedule (Before &amp; During Mission)</h3>
+                <p class="card-sub">Time-stamped steps from 48 hours before step-off through finish</p>
+              </div>
+              <span class="badge badge-ok" id="checklistCountBadge">0 Steps</span>
+            </div>
+            <div class="checklist-timeline" id="plannerChecklist"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 5: RADIO SAFETY & DATA ==================== -->
+      <section id="view-telemetry" class="view-panel">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>How Data Travels Without Blocking Military Radios</h3>
+              <p class="card-sub">How soldier health readings reach command without adding radio traffic or giving away position</p>
+            </div>
+            <div class="header-actions">
+              <button id="forceBurstBtn" class="btn btn-outline">Sync Queued Data Now</button>
+              <button id="resetDbBtn" class="btn btn-danger-outline">Reset Saved Data</button>
+            </div>
+          </div>
+
+          <div class="pipeline-strip">
+            <div class="pipe-node">
+              <div class="pipe-step">STEP 1 • ON SOLDIER</div>
+              <div class="pipe-title">Wired Vest &amp; Helmet Link</div>
+              <p>Helmet and chest sensors connect by wire directly to the soldier's existing phone (EUD). <strong>No extra wireless signal to detect.</strong></p>
+            </div>
+            <div class="pipe-arrow" aria-hidden="true">→</div>
+            <div class="pipe-node">
+              <div class="pipe-step">STEP 2 • ON PHONE</div>
+              <div class="pipe-title">99.95% Size Compression</div>
+              <p>Raw sensor waves stay on the soldier's phone. The phone shrinks <strong>48 KB/s</strong> of raw data down to one tiny <strong>24-byte</strong> summary every 15–30 seconds.</p>
+            </div>
+            <div class="pipe-arrow" aria-hidden="true">→</div>
+            <div class="pipe-node">
+              <div class="pipe-step">STEP 3 • RADIO SAFE</div>
+              <div class="pipe-title">Rides on Existing GPS Bursts</div>
+              <p>Attaches those 24 bytes onto routine ATAK GPS location updates. Voice always takes priority; during radio silence, data saves locally until comms open.</p>
+            </div>
+            <div class="pipe-arrow" aria-hidden="true">→</div>
+            <div class="pipe-node">
+              <div class="pipe-step">STEP 4 • COMMAND DB</div>
+              <div class="pipe-title">Saved to Command Database</div>
+              <p>Stores fatigue scores, tired brain areas, and logged rest steps in SQLite / local storage for live triage and after-action review.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="two-col-equal">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>24-Byte Data Packet Breakdown</h3>
+                <p class="card-sub">Exact byte layout shared with <code>server/telemetry_sim.py</code></p>
+              </div>
+              <span class="badge badge-accent mono">24 BYTES</span>
+            </div>
+            <div id="frameInspector"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Saved Data Log</h3>
+                <p class="card-sub" id="dbAuditSubtitle">Persisted packets</p>
+              </div>
+              <span class="badge badge-ok" id="dbAuditBadge">SYNCED</span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Time (UTC)</th>
+                    <th>Callsign</th>
+                    <th>Mode</th>
+                    <th>Size</th>
+                    <th>Fatigue</th>
+                    <th>Top Strain</th>
+                  </tr>
+                </thead>
+                <tbody id="packetLogBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 6: SMART SCHOLARSHIP ALIGNMENT ==================== -->
+      <section id="view-research" class="view-panel">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>SMART Scholarship Alignment — DoD Sponsoring Lab Research</h3>
+              <p class="card-sub">Built to align with current human factors and warfighter readiness research across DoD SMART sponsoring facilities</p>
+            </div>
+            <span class="badge badge-accent">SMART Portfolio Brief</span>
+          </div>
+
+          <div class="lab-grid">
+            <div class="lab-card">
+              <div class="lab-tag">U.S. Army DEVCOM ARL</div>
+              <h4>Brain Workload Sensors &amp; Human-Autonomy Teaming</h4>
+              <p>Aligns with ARL research on dry-EEG brain workload tracking (frontal and parietal shifts) and shifting routine drone/map tasks to automation when mental load spikes.</p>
+              <ul>
+                <li>Key Brain Areas: <strong>Decision (dlPFC), Focus (ACC), Spatial (PPC)</strong></li>
+                <li>Field Action: Switch map/drone feeds to auto-alerts when overloaded</li>
+              </ul>
+            </div>
+
+            <div class="lab-card">
+              <div class="lab-tag">USARIEM (Natick, MA)</div>
+              <h4>Sleep Modeling (2B-Alert), Heat Load &amp; Recovery</h4>
+              <p>Draws on USARIEM's sleep-wake forecasting, heat/altitude physical fatigue studies, and proven recovery methods (pre-mission sleep banking, timed caffeine gum, hydration).</p>
+              <ul>
+                <li>Key Areas: <strong>Sleep Debt (ARAS), Physical / Motor (PMA/SMA)</strong></li>
+                <li>Field Action: Pre-mission sleep banking, 20-min naps, timed 200 mg caffeine</li>
+              </ul>
+            </div>
+
+            <div class="lab-card">
+              <div class="lab-tag">AFRL 711th HPW &amp; USAARL</div>
+              <h4>Wearable Sensors &amp; Visual Overload Protection</h4>
+              <p>Combines body sensors (heart-rate variability, skin stress, eyelid droop, helmet oxygen sensors) with shifting overloaded visual/NVG alerts onto audio cues.</p>
+              <ul>
+                <li>Key Brain Areas: <strong>Vision (Occipital), Focus (ACC), Decision (dlPFC)</strong></li>
+                <li>Field Action: Dim NVG/HUD brightness, switch alerts to audio, 60s breathing reset</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="two-col-equal">
+          <div class="card">
+            <h3>How Fatigue Scores &amp; Radio Limits Work</h3>
+            <p class="prose">
+              Each soldier's device keeps a personal rested baseline and calculates regional scores <em>F</em><sub>r</sub> ∈ [0, 100] from sensor changes plus sleep debt:
+            </p>
+            <div class="formula-box mono">
+              Overall Fatigue = 0.24·Decision + 0.16·Focus + 0.17·Spatial + 0.16·Vision + 0.11·Motor + 0.16·Sleep<br/>
+              Data Compression = 24 bytes / 15 sec vs. 48,000 bytes/sec raw (99.95% smaller)<br/>
+              Radio Impact = 0.014% of existing GPS slot | Zero radio interference
+            </div>
+            <p class="prose">
+              <strong>Honest Scientific Boundaries:</strong> Wearable helmet sensors can estimate outer brain workload, not scan deep brain tissue. Deep alertness/sleep debt is explicitly marked as an estimate from sleep history and body stress.
+            </p>
+          </div>
+
+          <div class="card">
+            <h3>Next Steps Toward Field Validation</h3>
+            <ul class="roadmap-list">
+              <li><strong>Stage 1 (Current Prototype):</strong> Live 4-unit map, plain-English Officer View + Medic/Tech toggle, 24-byte non-interfering data pipeline, SQLite storage, and customizable Mission Planner.</li>
+              <li><strong>Stage 2 (Lab Testing):</strong> Connect real dry-EEG, chest heart-rate straps, and eye-trackers against standard reaction-time (PVT) tests to solve motion-artifact noise.</li>
+              <li><strong>Stage 3 (ATAK Integration):</strong> Package the edge summary as an Android ATAK plugin sending encrypted 24-byte updates on existing GPS packets.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>Cognitive Tracking Dashboard • DoD SMART Scholarship Human Factors Prototype</span>
+      <span>Simulated sensor data for demonstration • Runs locally with SQLite or live on GitHub Pages</span>
+    </footer>
+  </div>
+
+  <!-- IN-PAGE PRINTABLE MISSION BRIEF MODAL (NO POPUPS REQUIRED) -->
+  <div id="briefModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="briefModalTitle">
+    <div class="modal-sheet">
+      <div class="modal-toolbar no-print">
+        <strong id="briefModalTitle">Pre-Mission Fatigue &amp; Readiness Brief</strong>
+        <div class="header-actions">
+          <button id="briefPrintBtn" class="btn btn-primary btn-sm">Print / Save PDF</button>
+          <button id="briefDownloadBtn" class="btn btn-outline btn-sm">Download HTML Brief</button>
+          <button id="briefCloseBtn" class="btn btn-outline btn-sm">Close</button>
+        </div>
+      </div>
+      <div id="briefModalBody" class="brief-paper"></div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
