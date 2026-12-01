@@ -89,27 +89,3 @@ cognitive-tracking-dashboard/
 │   └── Start-SentinelLocal.ps1     # Native Windows PowerShell local API server (no Python/Node needed)
 └── .github/workflows/pages.yml     # Automated GitHub Pages deployment workflow
 ```
-
----
-
-## Quickstart
-
-### Option A — Deploy Live on GitHub Pages (2 Minutes)
-1. Create a public GitHub repository named `cognitive-tracking-dashboard`.
-2. Upload this folder via GitHub's **Add file → Upload files** (or `git push`).
-3. Open **Settings → Pages** → choose **Deploy from a branch** → `main` → `/docs` (or **GitHub Actions**).
-4. Visit `https://<your-username>.github.io/cognitive-tracking-dashboard/`.
-
-### Option B — Run Locally on Windows (No Installs Needed)
-```powershell
-powershell -ExecutionPolicy Bypass -File .\server\Start-SentinelLocal.ps1 -Port 8080
-```
-Open `http://127.0.0.1:8080`.
-
-### Option C — Run Locally with Python 3 + SQLite 3 (Zero `pip install`)
-```bash
-python server/app.py --port 8080
-# Optional standalone 24-byte binary packet stream:
-python server/telemetry_sim.py --url http://127.0.0.1:8080 --interval 3
-```
-Open `http://127.0.0.1:8080`.
